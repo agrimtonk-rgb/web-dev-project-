@@ -1,0 +1,43 @@
+{
+  "version": "0.2.0",
+  "compounds": [
+    {
+      "name": "⚡ Full Stack: Server + Website",
+      "configurations": [
+        "Backend: Node Server",
+        "Frontend: Website (Browser)"
+      ],
+      "stopAll": true
+    }
+  ],
+  "configurations": [
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Backend: Node Server",
+      "skipFiles": ["<node_internals>/**"],
+      "program": "${workspaceFolder}/server.js",
+      "cwd": "${workspaceFolder}",
+      "restart": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Frontend: Website (Browser)",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}",
+      "breakOnLoad": false,
+      "sourceMaps": true
+    },
+    {
+      "type": "msedge",
+      "request": "launch",
+      "name": "Frontend: Website (Edge)",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}",
+      "breakOnLoad": false,
+      "sourceMaps": true
+    }
+  ]
+}

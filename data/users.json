@@ -25,5 +25,14 @@
     "village": "KAPRIWAS",
     "role": "citizen",
     "createdAt": "2026-11-22T16:06:35.305Z"
+  },
+  {
+    "id": "6b034a15fae9ca3001ecd737",
+    "name": "Suresh Patel",
+    "email": "citizen-1795377685491@test.org",
+    "phone": "9876543210",
+    "village": "Kapriwas",
+    "role": "citizen",
+    "createdAt": "2026-11-22T20:01:25.530Z"
   }
 ]

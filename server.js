@@ -738,6 +738,15 @@ const server = app.listen(PORT, () => {
   console.log(`====================================================`);
 });
 
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\n❌ [PORT CONFLICT] Port ${PORT} is already in use by another running server!`);
+    console.error(`👉 Stop the existing server process before starting the debugger.\n`);
+  } else {
+    console.error('Server error:', err.message);
+  }
+});
+
 // Connect to MongoDB Atlas (non-blocking so server is available immediately)
 connectDB().then((connected) => {
   if (connected) {

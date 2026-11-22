@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "debug": "node --inspect server.js",
     "migrate": "node scripts/migrate.js"
   },
   "keywords": [
