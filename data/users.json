@@ -16,5 +16,14 @@
     "village": "Kapriwas",
     "role": "citizen",
     "createdAt": "2026-11-22T16:04:42.238Z"
+  },
+  {
+    "id": "6b03130b9db4855072131a7f",
+    "name": "Agrim",
+    "email": "agrim@gmail.com",
+    "phone": "9090909090",
+    "village": "KAPRIWAS",
+    "role": "citizen",
+    "createdAt": "2026-11-22T16:06:35.305Z"
   }
 ]
