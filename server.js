@@ -17,8 +17,10 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
+const bcrypt = require('bcryptjs');
 const { connectDB, getIsConnected } = require('./db');
 const Report = require('./models/Report');
+const User = require('./models/User');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -26,11 +28,13 @@ const PORT = process.env.PORT || 3000;
 // Storage paths
 const DATA_DIR = path.join(__dirname, 'data');
 const REPORTS_FILE = path.join(DATA_DIR, 'reports.json');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
-// Ensure data folder, JSON file, and uploads folder exist
+// Ensure data folder, JSON files, and uploads folder exist
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(REPORTS_FILE)) fs.writeFileSync(REPORTS_FILE, '[]', 'utf8');
+if (!fs.existsSync(USERS_FILE)) fs.writeFileSync(USERS_FILE, '[]', 'utf8');
 if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 // Body parser middleware for JSON and URL-encoded requests
@@ -90,6 +94,32 @@ function writeReports(reports) {
     return true;
   } catch (error) {
     console.error('Error saving reports.json:', error.message);
+    return false;
+  }
+}
+
+/**
+ * Reads users from data/users.json (fallback storage)
+ */
+function readUsers() {
+  try {
+    const rawData = fs.readFileSync(USERS_FILE, 'utf8').trim();
+    return rawData ? JSON.parse(rawData) : [];
+  } catch (error) {
+    console.error('Error reading users.json:', error.message);
+    return [];
+  }
+}
+
+/**
+ * Saves users to data/users.json (fallback storage)
+ */
+function writeUsers(users) {
+  try {
+    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
+    return true;
+  } catch (error) {
+    console.error('Error saving users.json:', error.message);
     return false;
   }
 }
@@ -494,6 +524,207 @@ app.delete('/api/reports/:id', async (req, res) => {
   } catch (error) {
     console.error('Error deleting report:', error.message);
     return res.status(500).json({ error: 'Failed to delete report.' });
+  }
+});
+
+// ----------------------------------------------------------------------------
+// 4b. USER AUTHENTICATION ROUTES (MongoDB Atlas)
+// ----------------------------------------------------------------------------
+
+/**
+ * POST /api/auth/signup — Register a new user in MongoDB Atlas
+ */
+app.post('/api/auth/signup', async (req, res) => {
+  try {
+    const { name, email, password, phone, village } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: 'Full name is required.' });
+    }
+    if (name.trim().length > 100) {
+      return res.status(400).json({ error: 'Name cannot exceed 100 characters.' });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || !emailRegex.test(email.trim())) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    if (!password || password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+
+    if (phone && phone.trim() && !/^\d{10}$/.test(phone.trim())) {
+      return res.status(400).json({ error: 'Phone number must be exactly 10 digits.' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const cleanName = name.trim();
+    const cleanPhone = phone && phone.trim() ? phone.trim() : null;
+    const cleanVillage = village && village.trim() ? village.trim() : null;
+
+    if (getIsConnected()) {
+      const existingUser = await User.findOne({ email: cleanEmail });
+      if (existingUser) {
+        return res.status(409).json({ error: 'An account with this email address already exists. Please sign in instead.' });
+      }
+
+      const newUser = new User({
+        name: cleanName,
+        email: cleanEmail,
+        password: password,
+        phone: cleanPhone,
+        village: cleanVillage,
+        role: 'citizen'
+      });
+
+      await newUser.save();
+
+      // Keep local JSON backup updated
+      const users = readUsers();
+      users.push({
+        id: newUser._id.toString(),
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        village: cleanVillage,
+        role: 'citizen',
+        createdAt: newUser.createdAt
+      });
+      writeUsers(users);
+
+      return res.status(201).json({
+        message: 'Account created successfully! You can now sign in.',
+        user: {
+          id: newUser._id,
+          name: newUser.name,
+          email: newUser.email,
+          phone: newUser.phone,
+          village: newUser.village,
+          role: newUser.role
+        }
+      });
+    }
+
+    // Fallback mode if Atlas is temporarily offline
+    const users = readUsers();
+    if (users.some(u => u.email === cleanEmail)) {
+      return res.status(409).json({ error: 'An account with this email address already exists.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const fallbackUser = {
+      id: `USER-${Date.now().toString(36).toUpperCase()}`,
+      name: cleanName,
+      email: cleanEmail,
+      password: hashedPassword,
+      phone: cleanPhone,
+      village: cleanVillage,
+      role: 'citizen',
+      createdAt: new Date().toISOString()
+    };
+
+    users.push(fallbackUser);
+    writeUsers(users);
+
+    const safeUser = { ...fallbackUser };
+    delete safeUser.password;
+
+    return res.status(201).json({
+      message: 'Account created successfully! You can now sign in.',
+      user: safeUser
+    });
+  } catch (error) {
+    console.error('Sign up error:', error);
+    return res.status(500).json({ error: 'Server error during registration. Please try again.' });
+  }
+});
+
+/**
+ * POST /api/auth/signin (or /api/auth/login) — Authenticate user
+ */
+const handleSignIn = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !email.trim()) {
+      return res.status(400).json({ error: 'Email address is required.' });
+    }
+    if (!password) {
+      return res.status(400).json({ error: 'Password is required.' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+
+    if (getIsConnected()) {
+      const user = await User.findOne({ email: cleanEmail });
+      if (!user) {
+        return res.status(401).json({ error: 'Invalid email or password.' });
+      }
+
+      const isMatch = await user.comparePassword(password);
+      if (!isMatch) {
+        return res.status(401).json({ error: 'Invalid email or password.' });
+      }
+
+      return res.json({
+        message: 'Sign in successful! Welcome back, ' + user.name + '.',
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          village: user.village,
+          role: user.role
+        }
+      });
+    }
+
+    // Fallback mode
+    const users = readUsers();
+    const user = users.find(u => u.email === cleanEmail);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    const safeUser = { ...user };
+    delete safeUser.password;
+
+    return res.json({
+      message: 'Sign in successful! Welcome back, ' + user.name + '.',
+      user: safeUser
+    });
+  } catch (error) {
+    console.error('Sign in error:', error);
+    return res.status(500).json({ error: 'Server error during sign in. Please try again.' });
+  }
+};
+
+app.post('/api/auth/signin', handleSignIn);
+app.post('/api/auth/login', handleSignIn);
+
+/**
+ * GET /api/auth/users — Retrieve user list (without passwords)
+ */
+app.get('/api/auth/users', async (req, res) => {
+  try {
+    if (getIsConnected()) {
+      const users = await User.find().select('-password').sort({ createdAt: -1 });
+      return res.json(users);
+    }
+    const users = readUsers().map(u => {
+      const copy = { ...u };
+      delete copy.password;
+      return copy;
+    });
+    return res.json(users);
+  } catch (error) {
+    return res.status(500).json({ error: 'Failed to retrieve users.' });
   }
 });
 

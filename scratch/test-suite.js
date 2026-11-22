@@ -75,10 +75,12 @@ async function runAllTests() {
     '/reports.html',
     '/team.html',
     '/references.html',
+    '/login.html',
     '/style.css',
     '/js/report.js',
     '/js/dashboard.js',
-    '/js/reports.js'
+    '/js/reports.js',
+    '/js/auth.js'
   ];
 
   for (const p of pages) {
@@ -259,6 +261,59 @@ async function runAllTests() {
 
   const resDel404 = await request('DELETE', '/api/reports/nonexistent-id-999');
   assert(resDel404.status === 404, 'DELETE nonexistent report ID returns HTTP 404');
+
+  // --------------------------------------------------------------------------
+  // TEST H: Authentication & MongoDB User Storage (Sign Up & Sign In)
+  // --------------------------------------------------------------------------
+  console.log('\n--- Test H: User Authentication (Sign Up & Sign In) ---');
+  const testUserEmail = `citizen-${Date.now()}@test.org`;
+
+  // 1. Rejects short password
+  const resBadPw = await request('POST', '/api/auth/signup', {
+    name: 'Test Citizen',
+    email: testUserEmail,
+    password: '123'
+  });
+  assert(resBadPw.status === 400 && resBadPw.data.error.includes('6 characters'), 'Sign up rejects passwords shorter than 6 chars');
+
+  // 2. Successful registration in MongoDB
+  const resSignUp = await request('POST', '/api/auth/signup', {
+    name: 'Suresh Patel',
+    email: testUserEmail,
+    password: 'securePassword123',
+    village: 'Kapriwas',
+    phone: '9876543210'
+  });
+  assert(resSignUp.status === 201 && resSignUp.data.user.email === testUserEmail, 'POST /api/auth/signup registers user in MongoDB');
+
+  // 3. Rejects duplicate email registration
+  const resDup = await request('POST', '/api/auth/signup', {
+    name: 'Another Person',
+    email: testUserEmail,
+    password: 'anotherPassword456'
+  });
+  assert(resDup.status === 409, 'POST /api/auth/signup rejects duplicate email');
+
+  // 4. Rejects wrong password on sign in
+  const resWrongPw = await request('POST', '/api/auth/signin', {
+    email: testUserEmail,
+    password: 'wrongPassword'
+  });
+  assert(resWrongPw.status === 401, 'POST /api/auth/signin rejects invalid password');
+
+  // 5. Successful sign in
+  const resSignIn = await request('POST', '/api/auth/signin', {
+    email: testUserEmail,
+    password: 'securePassword123'
+  });
+  assert(resSignIn.status === 200 && resSignIn.data.user.name === 'Suresh Patel', 'POST /api/auth/signin succeeds with valid credentials');
+
+  // 6. Nonexistent email sign in
+  const resNoSuchUser = await request('POST', '/api/auth/signin', {
+    email: 'nonexistent-user-999@test.org',
+    password: 'somePassword'
+  });
+  assert(resNoSuchUser.status === 401, 'POST /api/auth/signin rejects nonexistent email');
 
   console.log('\n====================================================');
   console.log(`TEST SUITE COMPLETE: ${passed} PASSED, ${failed} FAILED`);

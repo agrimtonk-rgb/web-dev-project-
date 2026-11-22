@@ -1,0 +1,20 @@
+[
+  {
+    "id": "6b031121604e03f0a0f389a7",
+    "name": "Suresh Patel",
+    "email": "citizen-1795363104988@test.org",
+    "phone": "9876543210",
+    "village": "Kapriwas",
+    "role": "citizen",
+    "createdAt": "2026-11-22T15:58:25.025Z"
+  },
+  {
+    "id": "6b03129a9db4855072131a7e",
+    "name": "Suresh Patel",
+    "email": "citizen-1795363482199@test.org",
+    "phone": "9876543210",
+    "village": "Kapriwas",
+    "role": "citizen",
+    "createdAt": "2026-11-22T16:04:42.238Z"
+  }
+]
