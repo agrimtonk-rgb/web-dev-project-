@@ -4,44 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard - Urja Setu</title>
-  <meta name="description" content="Urja Setu dashboard for tracking rural village power outages and reports.">
+  <meta name="description" content="Dynamic analytics dashboard tracking rural electricity outage reports, duration, priority, and community impact.">
   <link rel="stylesheet" href="style.css">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
-    body { background-color: #faf8f5; color: #1c1917; line-height: 1.6; }
-    a { text-decoration: none; color: inherit; }
-    header { background: #fff; border-bottom: 1px solid #e5e0d8; position: sticky; top: 0; }
-    .nav-wrap { max-width: 1200px; margin: auto; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
-    .logo { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; }
-    .logo-icon { background: #2e7d52; color: #fff; width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
-    nav { display: flex; gap: 8px; flex-wrap: wrap; }
-    nav a { padding: 7px 16px; border-radius: 6px; font-size: 14.5px; font-weight: 500; color: #555; }
-    nav a:hover { color: #111; background: #f0ede6; }
-    nav a.active { background: #f5a623; color: #111; font-weight: 600; }
-    .container { max-width: 1100px; margin: auto; padding: 40px 20px; }
-    .empty-box { max-width: 520px; margin: 40px auto; background: #fff; padding: 48px 36px; text-align: center; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.04); border: 1px solid rgba(0,0,0,0.04); }
-    .empty-icon { font-size: 38px; margin-bottom: 18px; display: inline-block; }
-    .page-title { font-size: 24px; font-weight: 700; margin-bottom: 10px; color: #1c1917; }
-    .btn-green { background: #2e7d52; color: #fff; font-weight: 600; padding: 11px 24px; border-radius: 6px; display: inline-block; transition: background 0.2s ease, transform 0.15s ease; }
-    .btn-green:hover { background: #256b45; transform: translateY(-1px); }
-    .btn-green:active { transform: translateY(0); }
-    footer { background: #fff; border-top: 1px solid #e5e0d8; text-align: center; padding: 20px; font-size: 13px; color: #888; margin-top: auto; }
-    @media (max-width: 600px) {
-      .nav-wrap { flex-direction: column; gap: 10px; }
-      .empty-box { padding: 32px 20px; margin: 20px 10px; }
-    }
-  </style>
 </head>
-<body style="min-height: 100vh; display: flex; flex-direction: column;">
+<body>
 
   <!-- Navigation -->
   <header>
     <div class="nav-wrap">
-      <a href="index.html" class="logo" aria-label="Urja Setu Home">
+      <a href="index.html" class="logo">
+        <span class="logo-icon">⚡</span>
         <span>Urja Setu</span>
       </a>
       <nav aria-label="Primary Navigation">
         <a href="index.html">Home</a>
+        <a href="about.html">About</a>
         <a href="objectives.html">Objectives</a>
         <a href="report.html">Report Outage</a>
         <a href="dashboard.html" class="active">Dashboard</a>
@@ -52,20 +29,165 @@
     </div>
   </header>
 
-  <!-- Empty State Dashboard -->
-  <main class="container" style="flex: 1; display: flex; align-items: center; justify-content: center;">
-    <div class="empty-box">
-      <div class="empty-icon">⚠️</div>
-      <h1 class="page-title">No Outage Reports Yet</h1>
-      <p style="color: #666; font-size: 15px; margin-bottom: 24px;">Start by reporting a power outage to begin tracking village electricity issues and viewing analytics.</p>
-      <a href="report.html" class="btn-green">Report a Power Outage</a>
+  <!-- Main Content Container -->
+  <main class="container">
+    
+    <!-- Header with Title & Action Controls -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px;">
+      <div>
+        <h1 class="page-title" style="margin-bottom: 4px;">Outage Analytics Dashboard</h1>
+        <p style="color: #666; font-size: 15px; margin-bottom: 0;">Real-time overview of village power cuts, durations, and impacts.</p>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button id="refreshBtn" class="btn-outline btn-sm" title="Refresh dashboard data">
+          🔄 Refresh Data
+        </button>
+        <a href="report.html" class="btn-green btn-sm">
+          + Report Outage
+        </a>
+        <a href="reports.html" class="btn-gold btn-sm">
+          View All Reports →
+        </a>
+      </div>
     </div>
+
+    <!-- Alert / Notification Container -->
+    <div id="dashboardAlert" role="status"></div>
+
+    <!-- 6 Summary Stat Cards -->
+    <section aria-label="Summary Statistics" class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Outages</div>
+        <div class="stat-value" id="statTotalReports">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Recorded Outage Hours</div>
+        <div class="stat-value highlight-gold" id="statTotalHours">0 hrs</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg. Outage Duration</div>
+        <div class="stat-value" id="statAvgDuration">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">High Priority</div>
+        <div class="stat-value highlight-red" id="statHighPriority">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Reported (Active)</div>
+        <div class="stat-value" id="statReportedCount">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Resolved Outages</div>
+        <div class="stat-value highlight-green" id="statResolvedCount">0</div>
+      </div>
+    </section>
+
+    <!-- Empty State (Displayed dynamically when 0 reports exist) -->
+    <div id="emptyDashboardState" class="empty-box" style="display: none;">
+      <div class="empty-icon">⚠️</div>
+      <h2 class="page-title" style="font-size: 22px;">No Outage Reports Yet</h2>
+      <p style="color: #666; font-size: 15px; margin-bottom: 24px;">
+        There are currently no electricity outage logs saved in the system. Start by submitting your first village outage report.
+      </p>
+      <a href="report.html" class="btn-green">Report a Power Outage Now</a>
+    </div>
+
+    <!-- Analytics & Table Wrapper (Visible when reports exist) -->
+    <div id="dashboardContent" style="display: none;">
+      
+      <!-- Visual Analytics Grid (Pure Vanilla JS & Canvas) -->
+      <section aria-label="Visual Analytics" class="charts-grid">
+        
+        <!-- Chart 1: Outages by Impact Category -->
+        <div class="chart-box">
+          <h3>📊 Outages by Impact Category</h3>
+          <div class="chart-canvas-wrap">
+            <canvas id="impactChart" width="360" height="220"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Reports by Priority -->
+        <div class="chart-box">
+          <h3>⚡ Reports by Priority</h3>
+          <div class="chart-canvas-wrap">
+            <canvas id="priorityChart" width="360" height="220"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 3: Outage Frequency by Date -->
+        <div class="chart-box">
+          <h3>📅 Outages Frequency by Date</h3>
+          <div class="chart-canvas-wrap">
+            <canvas id="dateChart" width="360" height="220"></canvas>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Recent Outage Reports Table -->
+      <section aria-label="Recent Outages Table" style="margin-top: 30px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <h2 style="font-size: 20px; font-weight: 700;">Recent Outage Reports</h2>
+          <span style="font-size: 13.5px; color: #666;" id="tableCountBadge">Showing latest records</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table" id="dashboardTable">
+            <thead>
+              <tr>
+                <th>Report ID</th>
+                <th>Village Name</th>
+                <th>Date</th>
+                <th>Duration</th>
+                <th>Impact Type</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="dashboardTableBody">
+              <!-- Dynamically populated via js/dashboard.js -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+
   </main>
+
+  <!-- Report Details Modal Dialog -->
+  <div id="detailsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modalTitle">Outage Report Details</h3>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <!-- Dynamically populated -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline btn-sm" id="modalCloseFooterBtn">Close</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Footer -->
   <footer>
-   <p>&copy; 2026 Urja Setu. Empowering Villages Through Reliable Power.</p>
+    <p>&copy; 2026 Urja Setu. Bridging Power, Empowering Villages.</p>
+    <div class="footer-links">
+      <a href="index.html">Home</a> |
+      <a href="about.html">About</a> |
+      <a href="objectives.html">Objectives</a> |
+      <a href="report.html">Report Outage</a> |
+      <a href="dashboard.html">Dashboard</a> |
+      <a href="reports.html">Reports</a> |
+      <a href="team.html">Our Team</a> |
+      <a href="references.html">References</a>
+    </div>
   </footer>
 
+  <!-- Frontend Logic for Dashboard Analytics -->
+  <script src="js/dashboard.js"></script>
 </body>
 </html>

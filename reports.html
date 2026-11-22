@@ -1,12 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-
-
-
-    <meta charset="UTF-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reports - urja Setu</title>
+  <title>Reports Management - Urja Setu</title>
+  <meta name="description" content="Manage, filter, analyze, and export electricity outage reports for rural communities.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,11 +13,12 @@
   <header>
     <div class="nav-wrap">
       <a href="index.html" class="logo">
+        <span class="logo-icon">⚡</span>
         <span>Urja Setu</span>
       </a>
-      <nav>
-
-                <a href="index.html">Home</a>
+      <nav aria-label="Primary Navigation">
+        <a href="index.html">Home</a>
+        <a href="about.html">About</a>
         <a href="objectives.html">Objectives</a>
         <a href="report.html">Report Outage</a>
         <a href="dashboard.html">Dashboard</a>
@@ -30,65 +29,311 @@
     </div>
   </header>
 
-  <!-- Content -->
+  <!-- Main Content -->
   <main class="container">
 
-      <!-- Breadcrumb Navigation -->
+    <!-- Breadcrumb Navigation -->
     <nav aria-label="breadcrumb" style="margin-bottom: 15px; font-size: 14px; color: #666;">
-      <a href="index.html" style="color: #7da382; text-decoration: none;">Home</a> 
-      <span style="margin: 0 5px;">/</span> 
-      <span style="color: #333;">Reports</span>
+      <a href="index.html" style="color: #2e7d52; text-decoration: none; font-weight: 500;">Home</a> 
+      <span style="margin: 0 6px;">/</span> 
+      <span style="color: #333; font-weight: 600;">Reports Management</span>
     </nav>
 
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 15px;">
+    <!-- Page Header & Action Bar -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px;">
       <div>
-        <h1 class="page-title" style="margin-bottom: 4px;">Auto-Generated Report</h1>
-        <p style="color: #666; font-size: 15px;">Comprehensive power outage analysis</p>
+        <h1 class="page-title" style="margin-bottom: 4px;">Outage Reports & Records</h1>
+        <p style="color: #666; font-size: 15px; margin-bottom: 0;">Comprehensive database of community power cut reports with filtering and export tools.</p>
       </div>
-      <button class="btn-green" style="background: #7da382;" onclick="alert('Report will download after outages are submitted.');">📥 Download PDF</button>
-    </div>
-
-      <!-- Quick-Stat Summary Cards -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px;">
-      <div style="padding: 15px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef;">
-        <p style="font-size: 13px; color: #666; margin-bottom: 5px;">Total Logged</p>
-        <h3 style="margin: 0; font-size: 24px; color: #333;">0</h3>
-      </div>
-      <div style="padding: 15px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef;">
-        <p style="font-size: 13px; color: #666; margin-bottom: 5px;">Active Outages</p>
-        <h3 style="margin: 0; font-size: 24px; color: #333;">0</h3>
-      </div>
-      <div style="padding: 15px; background: #f8f9fa; border-radius: 8px; border: 1px solid #e9ecef;">
-        <p style="font-size: 13px; color: #666; margin-bottom: 5px;">Avg. Resolution Time</p>
-        <h3 style="margin: 0; font-size: 24px; color: #333;">-- hrs</h3>
+      
+      <!-- Export & Action Buttons -->
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button id="exportCsvBtn" class="btn-green btn-sm" title="Download data as CSV spreadsheet">
+          📊 Export CSV
+        </button>
+        <button id="printReportBtn" class="btn-outline btn-sm" title="Print or save as PDF">
+          🖨️ Print / Save PDF
+        </button>
+        <a href="report.html" class="btn-gold btn-sm">
+          + New Report
+        </a>
       </div>
     </div>
 
-    <!-- Empty State -->
-    <div class="empty-box empty-box-wide">
+    <!-- Alert / Feedback Notification Container -->
+    <div id="reportsAlert" role="status"></div>
+
+    <!-- 6 Summary Statistics Cards -->
+    <section aria-label="Report Summaries" class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Reports</div>
+        <div class="stat-value" id="repStatTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Outage Time</div>
+        <div class="stat-value highlight-gold" id="repStatTotalHours">0 hrs</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg. Duration</div>
+        <div class="stat-value" id="repStatAvg">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">High Priority</div>
+        <div class="stat-value highlight-red" id="repStatHigh">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Reported (Active)</div>
+        <div class="stat-value" id="repStatReported">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Resolved</div>
+        <div class="stat-value highlight-green" id="repStatResolved">0</div>
+      </div>
+    </section>
+
+    <!-- Search & Filter Controls Bar -->
+    <section class="filter-bar" aria-label="Search and filter reports">
+      <div class="filter-grid">
+        
+        <!-- Search by Village Name -->
+        <div class="filter-group">
+          <label for="searchVillage">Search Village</label>
+          <input type="text" id="searchVillage" placeholder="Type village name...">
+        </div>
+
+        <!-- Filter by Impact Category -->
+        <div class="filter-group">
+          <label for="filterImpact">Impact Category</label>
+          <select id="filterImpact">
+            <option value="all">All Impacts</option>
+            <option value="farming">Farming & Irrigation</option>
+            <option value="education">Education & Schooling</option>
+            <option value="healthcare">Healthcare & Clinics</option>
+            <option value="household">Household & Daily Life</option>
+            <option value="business">Small Business</option>
+          </select>
+        </div>
+
+        <!-- Filter by Priority -->
+        <div class="filter-group">
+          <label for="filterPriority">Priority</label>
+          <select id="filterPriority">
+            <option value="all">All Priorities</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High / Emergency</option>
+          </select>
+        </div>
+
+        <!-- Filter by Status -->
+        <div class="filter-group">
+          <label for="filterStatus">Status</label>
+          <select id="filterStatus">
+            <option value="all">All Statuses</option>
+            <option value="Reported">Reported</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+        </div>
+
+        <!-- Filter by Date -->
+        <div class="filter-group">
+          <label for="filterDate">Outage Date</label>
+          <input type="date" id="filterDate">
+        </div>
+
+        <!-- Reset Button -->
+        <div class="filter-group" style="justify-content: flex-end;">
+          <button id="resetFiltersBtn" class="btn-outline btn-sm" style="height: 38px;">
+            Reset Filters
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Filter Results Count Indicator -->
+      <div class="filter-results-info">
+        <span id="resultsCountText">Loading reports...</span>
+        <button id="refreshReportsBtn" style="background: none; border: none; color: #2e7d52; cursor: pointer; font-size: 13px; font-weight: 600;">
+          🔄 Refresh Table
+        </button>
+      </div>
+    </section>
+
+    <!-- Empty State (When no records in database at all) -->
+    <div id="noReportsInDbState" class="empty-box" style="display: none;">
       <div class="empty-icon">📄</div>
-      <h2 style="font-size: 22px; margin-bottom: 8px;">No Data Available</h2>
-      <p style="color: #666; font-size: 15px;">Report outages to generate a comprehensive report.</p>
-    </div>
-  </main>
-
-    <!-- Call-to-Action (CTA) Button -->
-      <a href="report.html" class="btn-green" style="background: #7da382; text-decoration: none; display: inline-block; padding: 10px 20px; color: white; border-radius: 5px; font-size: 14px;">
-        + Report an Outage Now
-      </a>
+      <h2 style="font-size: 22px; margin-bottom: 8px;">No Outage Reports Found</h2>
+      <p style="color: #666; font-size: 15px; margin-bottom: 20px;">No outage reports have been submitted yet. Be the first to record an outage.</p>
+      <a href="report.html" class="btn-green">+ Submit First Report</a>
     </div>
 
+    <!-- Empty State (When filters return 0 matches) -->
+    <div id="noFilterMatchState" class="empty-box" style="display: none;">
+      <div class="empty-icon">🔍</div>
+      <h2 style="font-size: 20px; margin-bottom: 8px;">No Matching Outage Reports</h2>
+      <p style="color: #666; font-size: 14.5px; margin-bottom: 18px;">No reports matched your current search filters. Try clearing or adjusting filters.</p>
+      <button id="clearFiltersPromptBtn" class="btn-outline btn-sm">Clear All Filters</button>
+    </div>
+
+    <!-- Reports Table Container -->
+    <div id="reportsTableContainer" class="table-responsive" style="display: none;">
+      <table class="data-table" id="reportsTable">
+        <thead>
+          <tr>
+            <th>Report ID</th>
+            <th>Village Name</th>
+            <th>Date</th>
+            <th>Timings</th>
+            <th>Duration</th>
+            <th>Impact</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="reportsTableBody">
+          <!-- Dynamically populated via js/reports.js -->
+        </tbody>
+      </table>
+    </div>
+
   </main>
 
-  <!-- Enhanced Footer with Links -->
-  <footer style="margin-top: 50px; padding: 20px 0; border-top: 1px solid #eee; text-align: center;">
-    <p style="margin-bottom: 10px; color: #666;">&copy; 2026 Urja Setu. Bridging Power, Empowering Villages.</p>
-    <div style="font-size: 13px;">
-      <a href="index.html" style="color: #666; margin: 0 10px; text-decoration: none;">Home</a> |
-      <a href="dashboard.html" style="color: #666; margin: 0 10px; text-decoration: none;">Dashboard</a> |
-      <a href="team.html" style="color: #666; margin: 0 10px; text-decoration: none;">Our Team</a>
+  <!-- Report Details Modal Dialog -->
+  <div id="reportDetailsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="repModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="repModalTitle">Outage Report Details</h3>
+        <button type="button" class="modal-close" id="repModalCloseBtn" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body" id="repModalBody">
+        <!-- Dynamically populated -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline btn-sm" id="repModalCloseFooterBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Report Modal Dialog (Update) -->
+  <div id="editReportModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal" style="max-width: 540px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="editModalTitle">✏️ Edit Outage Report</h3>
+        <button type="button" class="modal-close" id="editModalCloseBtn" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="editReportForm">
+        <div class="modal-body" style="max-height: 70vh; overflow-y: auto; padding: 18px 22px;">
+          <input type="hidden" id="editReportId">
+          <div id="editModalAlert" style="margin-bottom: 12px;"></div>
+
+          <div class="form-group">
+            <label for="editVillageName">Village Name <span class="required-star">*</span></label>
+            <input type="text" id="editVillageName" required maxlength="100">
+          </div>
+
+          <div class="form-group">
+            <label for="editContactNumber">Contact Number (Optional)</label>
+            <input type="tel" id="editContactNumber" maxlength="10" placeholder="10-digit mobile number">
+          </div>
+
+          <div class="form-group">
+            <label for="editOutageDate">Date of Outage <span class="required-star">*</span></label>
+            <input type="date" id="editOutageDate" required>
+          </div>
+
+          <div class="form-group form-row">
+            <div>
+              <label for="editStartTime">Start Time <span class="required-star">*</span></label>
+              <input type="time" id="editStartTime" required>
+            </div>
+            <div>
+              <label for="editEndTime">End Time <span class="required-star">*</span></label>
+              <input type="time" id="editEndTime" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editImpactType">Type of Impact <span class="required-star">*</span></label>
+            <select id="editImpactType" required>
+              <option value="farming">Farming &amp; Irrigation</option>
+              <option value="education">Education &amp; Schooling</option>
+              <option value="healthcare">Healthcare &amp; Clinics</option>
+              <option value="household">Household &amp; Daily Life</option>
+              <option value="business">Small Business &amp; Trade</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="editPriority">Outage Priority <span class="required-star">*</span></label>
+            <select id="editPriority" required>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High / Emergency</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="editStatus">Status <span class="required-star">*</span></label>
+            <select id="editStatus" required>
+              <option value="Reported">Reported</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="editDescription">Description</label>
+            <textarea id="editDescription" rows="3" maxlength="1000"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-outline btn-sm" id="cancelEditBtn">Cancel</button>
+          <button type="submit" class="btn-green btn-sm" id="saveEditBtn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal Dialog -->
+  <div id="deleteModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delModalTitle">
+    <div class="modal" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="delModalTitle" style="color: #b91c1c;">Confirm Deletion</h3>
+        <button type="button" class="modal-close" id="delModalCloseBtn" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 14.5px; color: #374151; margin-bottom: 10px;">
+          Are you sure you want to delete report <strong id="deleteTargetId" style="font-family: monospace;"></strong> for <strong id="deleteTargetVillage"></strong>?
+        </p>
+        <p style="font-size: 13px; color: #6b7280;">
+          This action will permanently remove the record from <code>data/reports.json</code> and clean up any uploaded evidence file.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline btn-sm" id="cancelDeleteBtn">Cancel</button>
+        <button type="button" class="btn-danger-outline btn-sm" id="confirmDeleteBtn" style="background: #dc2626; color: #fff; border-color: #dc2626;">
+          Delete Report
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <p>&copy; 2026 Urja Setu. Bridging Power, Empowering Villages.</p>
+    <div class="footer-links">
+      <a href="index.html">Home</a> |
+      <a href="about.html">About</a> |
+      <a href="objectives.html">Objectives</a> |
+      <a href="report.html">Report Outage</a> |
+      <a href="dashboard.html">Dashboard</a> |
+      <a href="reports.html">Reports</a> |
+      <a href="team.html">Our Team</a> |
+      <a href="references.html">References</a>
     </div>
   </footer>
 
+  <!-- Frontend Logic for Reports Management -->
+  <script src="js/reports.js"></script>
 </body>
 </html>

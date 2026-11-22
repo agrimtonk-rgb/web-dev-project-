@@ -51,6 +51,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const deleteTargetId = document.getElementById('deleteTargetId');
   const deleteTargetVillage = document.getElementById('deleteTargetVillage');
 
+  // Edit Modal Elements (Full CRUD Update)
+  const editReportModal = document.getElementById('editReportModal');
+  const editModalCloseBtn = document.getElementById('editModalCloseBtn');
+  const cancelEditBtn = document.getElementById('cancelEditBtn');
+  const editReportForm = document.getElementById('editReportForm');
+  const editModalAlert = document.getElementById('editModalAlert');
+  const editReportId = document.getElementById('editReportId');
+  const editVillageName = document.getElementById('editVillageName');
+  const editContactNumber = document.getElementById('editContactNumber');
+  const editOutageDate = document.getElementById('editOutageDate');
+  const editStartTime = document.getElementById('editStartTime');
+  const editEndTime = document.getElementById('editEndTime');
+  const editImpactType = document.getElementById('editImpactType');
+  const editPriority = document.getElementById('editPriority');
+  const editStatus = document.getElementById('editStatus');
+  const editDescription = document.getElementById('editDescription');
+  const saveEditBtn = document.getElementById('saveEditBtn');
+
   let allReports = [];
   let currentFiltered = [];
   let pendingDeleteId = null;
@@ -221,6 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>
           <div class="actions-cell">
             <button class="btn-outline btn-sm view-btn" data-id="${escapeText(r.id)}">View</button>
+            <button class="btn-outline btn-sm edit-btn" data-id="${escapeText(r.id)}" style="color: #2563eb; border-color: #93c5fd;">Edit</button>
             <button class="${toggleBtnClass} btn-sm toggle-btn" data-id="${escapeText(r.id)}" data-status="${escapeText(r.status)}">${toggleText}</button>
             <button class="btn-danger-outline btn-sm delete-btn" data-id="${escapeText(r.id)}" data-village="${escapeText(r.villageName)}">Delete</button>
           </div>
@@ -232,6 +251,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Attach button listeners
     reportsTableBody.querySelectorAll('.view-btn').forEach(btn => {
       btn.addEventListener('click', () => openDetailsModal(btn.getAttribute('data-id')));
+    });
+
+    reportsTableBody.querySelectorAll('.edit-btn').forEach(btn => {
+      btn.addEventListener('click', () => openEditModal(btn.getAttribute('data-id')));
     });
 
     reportsTableBody.querySelectorAll('.toggle-btn').forEach(btn => {
@@ -385,7 +408,117 @@ document.addEventListener('DOMContentLoaded', () => {
   repModalCloseBtn.addEventListener('click', closeDetailsModal);
   repModalCloseFooterBtn.addEventListener('click', closeDetailsModal);
   reportDetailsModal.addEventListener('click', e => { if (e.target === reportDetailsModal) closeDetailsModal(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetailsModal(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeDetailsModal();
+      closeEditModal();
+    }
+  });
+
+  /**
+   * 7b. Open Edit Modal (Update CRUD)
+   */
+  function openEditModal(id) {
+    const report = allReports.find(r => r.id === id);
+    if (!report) return;
+
+    editModalAlert.innerHTML = '';
+    editReportId.value = report.id;
+    editVillageName.value = report.villageName || '';
+    editContactNumber.value = report.contactNumber || '';
+    editOutageDate.value = report.outageDate || '';
+    editStartTime.value = report.startTime || '';
+    editEndTime.value = report.endTime || '';
+    editImpactType.value = report.impactType || 'farming';
+    editPriority.value = report.priority || 'medium';
+    editStatus.value = report.status || 'Reported';
+    editDescription.value = report.description || '';
+
+    editReportModal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeEditModal() {
+    if (!editReportModal) return;
+    editReportModal.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  if (editModalCloseBtn) editModalCloseBtn.addEventListener('click', closeEditModal);
+  if (cancelEditBtn) cancelEditBtn.addEventListener('click', closeEditModal);
+  if (editReportModal) {
+    editReportModal.addEventListener('click', e => {
+      if (e.target === editReportModal) closeEditModal();
+    });
+  }
+
+  if (editReportForm) {
+    editReportForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const id = editReportId.value;
+      const today = new Date().toISOString().split('T')[0];
+
+      if (editOutageDate.value > today) {
+        editModalAlert.innerHTML = '<div class="alert alert-error" style="padding: 8px 12px; font-size: 13px;">Outage date cannot be in the future.</div>';
+        return;
+      }
+
+      if (editStartTime.value === editEndTime.value) {
+        editModalAlert.innerHTML = '<div class="alert alert-error" style="padding: 8px 12px; font-size: 13px;">Start time and end time cannot be identical.</div>';
+        return;
+      }
+
+      if (editContactNumber.value && !/^\d{10}$/.test(editContactNumber.value.trim())) {
+        editModalAlert.innerHTML = '<div class="alert alert-error" style="padding: 8px 12px; font-size: 13px;">Contact number must be exactly 10 digits.</div>';
+        return;
+      }
+
+      const updateData = {
+        villageName: editVillageName.value.trim(),
+        contactNumber: editContactNumber.value.trim() || null,
+        outageDate: editOutageDate.value,
+        startTime: editStartTime.value,
+        endTime: editEndTime.value,
+        impactType: editImpactType.value,
+        priority: editPriority.value,
+        status: editStatus.value,
+        description: editDescription.value.trim()
+      };
+
+      try {
+        saveEditBtn.disabled = true;
+        saveEditBtn.textContent = 'Saving...';
+
+        const res = await fetch(`/api/reports/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updateData)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to update report.');
+        }
+
+        // Update in cached list
+        const index = allReports.findIndex(r => r.id === id);
+        if (index !== -1) {
+          allReports[index] = { ...allReports[index], ...data.report };
+        }
+
+        closeEditModal();
+        applyFilters();
+        showAlert('success', `Outage report <strong>${escapeText(id)}</strong> was successfully updated in MongoDB Atlas!`);
+      } catch (err) {
+        console.error('Update report error:', err);
+        editModalAlert.innerHTML = `<div class="alert alert-error" style="padding: 8px 12px; font-size: 13px;">${escapeText(err.message)}</div>`;
+      } finally {
+        saveEditBtn.disabled = false;
+        saveEditBtn.textContent = 'Save Changes';
+      }
+    });
+  }
 
   /**
    * 8. Export records to a CSV spreadsheet file

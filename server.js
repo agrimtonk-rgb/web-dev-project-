@@ -2,19 +2,23 @@
  * ============================================================================
  * URJA SETU — BACKEND SERVER (server.js)
  * ============================================================================
- * An Express.js backend for rural electricity outage reporting and analytics.
+ * An Express.js backend with MongoDB Atlas & Mongoose integration for
+ * rural electricity outage reporting and analytics.
  * 
  * Workflow:
- * Receive request -> Validate input -> Calculate duration -> Save JSON -> Respond
+ * Receive request -> Validate input -> Calculate duration -> Save to MongoDB -> Respond
  */
 
 // ----------------------------------------------------------------------------
 // 1. IMPORTS, CONFIGURATION & DIRECTORY SETUP
 // ----------------------------------------------------------------------------
+require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
+const { connectDB, getIsConnected } = require('./db');
+const Report = require('./models/Report');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -61,7 +65,7 @@ const upload = multer({
 });
 
 // ----------------------------------------------------------------------------
-// 2. JSON FILE HELPER FUNCTIONS
+// 2. STORAGE HELPER FUNCTIONS (JSON Fallback & Backup)
 // ----------------------------------------------------------------------------
 
 /**
@@ -176,28 +180,51 @@ function validateReportData(data) {
 /**
  * GET /api/reports — Retrieve all reports
  */
-app.get('/api/reports', (req, res) => {
-  const reports = readReports();
-  res.json(reports);
+app.get('/api/reports', async (req, res) => {
+  try {
+    if (getIsConnected()) {
+      const reports = await Report.find().sort({ createdAt: -1 });
+      return res.json(reports);
+    }
+    const reports = readReports();
+    return res.json(reports);
+  } catch (error) {
+    console.error('Error fetching reports:', error.message);
+    const reports = readReports();
+    return res.json(reports);
+  }
 });
 
 /**
  * GET /api/reports/:id — Retrieve a single report by ID
  */
-app.get('/api/reports/:id', (req, res) => {
-  const reports = readReports();
-  const report = reports.find(r => r.id === req.params.id);
-  if (!report) {
-    return res.status(404).json({ error: 'Outage report not found.' });
+app.get('/api/reports/:id', async (req, res) => {
+  try {
+    if (getIsConnected()) {
+      const report = await Report.findOne({ id: req.params.id });
+      if (!report) {
+        return res.status(404).json({ error: 'Outage report not found.' });
+      }
+      return res.json(report);
+    }
+
+    const reports = readReports();
+    const report = reports.find(r => r.id === req.params.id);
+    if (!report) {
+      return res.status(404).json({ error: 'Outage report not found.' });
+    }
+    return res.json(report);
+  } catch (error) {
+    console.error('Error fetching report by ID:', error.message);
+    return res.status(500).json({ error: 'Failed to retrieve report.' });
   }
-  res.json(report);
 });
 
 /**
  * POST /api/reports — Validate and save a new outage report
  */
 app.post('/api/reports', (req, res) => {
-  upload.single('evidence')(req, res, (uploadError) => {
+  upload.single('evidence')(req, res, async (uploadError) => {
     if (uploadError) {
       return res.status(400).json({ error: uploadError.message });
     }
@@ -218,7 +245,7 @@ app.post('/api/reports', (req, res) => {
     // Create unique ID e.g., URJA-MVO...
     const uniqueId = `URJA-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
-    const newReport = {
+    const reportData = {
       id: uniqueId,
       villageName: villageName.trim(),
       contactNumber: contactNumber && contactNumber.trim() ? contactNumber.trim() : null,
@@ -234,82 +261,259 @@ app.post('/api/reports', (req, res) => {
       createdAt: new Date().toISOString()
     };
 
-    // Save report to JSON file
-    const reports = readReports();
-    reports.unshift(newReport); // Add new report to the beginning
+    try {
+      if (getIsConnected()) {
+        const createdDoc = await Report.create(reportData);
+        // Also keep JSON backup synced
+        const diskReports = readReports();
+        diskReports.unshift(reportData);
+        writeReports(diskReports);
 
-    if (!writeReports(reports)) {
-      return res.status(500).json({ error: 'Failed to write report to storage.' });
+        return res.status(201).json({
+          message: 'Outage report submitted successfully!',
+          report: createdDoc
+        });
+      }
+
+      // Fallback: Save report to JSON file
+      const reports = readReports();
+      reports.unshift(reportData);
+      if (!writeReports(reports)) {
+        return res.status(500).json({ error: 'Failed to write report to storage.' });
+      }
+
+      return res.status(201).json({
+        message: 'Outage report submitted successfully!',
+        report: reportData
+      });
+    } catch (dbError) {
+      console.error('Error saving report:', dbError.message);
+      // Fallback save to JSON
+      const reports = readReports();
+      reports.unshift(reportData);
+      writeReports(reports);
+
+      return res.status(201).json({
+        message: 'Outage report submitted successfully (saved to local storage)!',
+        report: reportData
+      });
+    }
+  });
+});
+
+/**
+ * PUT /api/reports/:id — Update full details of an existing report (Full CRUD)
+ */
+app.put('/api/reports/:id', async (req, res) => {
+  const { villageName, contactNumber, outageDate, startTime, endTime, impactType, priority, description, status } = req.body;
+
+  // Validate inputs
+  const error = validateReportData({ villageName, contactNumber, outageDate, startTime, endTime, impactType, priority });
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  if (status && !['Reported', 'Resolved'].includes(status)) {
+    return res.status(400).json({ error: 'Status must be "Reported" or "Resolved".' });
+  }
+
+  const durationMinutes = calculateOutageDuration(startTime, endTime);
+  const updatedAt = new Date().toISOString();
+
+  const updateFields = {
+    villageName: villageName.trim(),
+    contactNumber: contactNumber && contactNumber.trim() ? contactNumber.trim() : null,
+    outageDate: outageDate.trim(),
+    startTime: startTime.trim(),
+    endTime: endTime.trim(),
+    durationMinutes: durationMinutes,
+    impactType: impactType.trim(),
+    priority: priority.trim(),
+    description: description && description.trim() ? description.trim() : '',
+    updatedAt: updatedAt
+  };
+
+  if (status) {
+    updateFields.status = status;
+  }
+
+  try {
+    if (getIsConnected()) {
+      const updated = await Report.findOneAndUpdate(
+        { id: req.params.id },
+        { $set: updateFields },
+        { new: true }
+      );
+
+      if (!updated) {
+        return res.status(404).json({ error: 'Outage report not found.' });
+      }
+
+      // Sync local JSON backup
+      const diskReports = readReports();
+      const localRep = diskReports.find(r => r.id === req.params.id);
+      if (localRep) {
+        Object.assign(localRep, updateFields);
+        writeReports(diskReports);
+      }
+
+      return res.json({ message: 'Outage report updated successfully!', report: updated });
     }
 
-    res.status(201).json({
-      message: 'Outage report submitted successfully!',
-      report: newReport
-    });
-  });
+    // Fallback JSON mode
+    const reports = readReports();
+    const report = reports.find(r => r.id === req.params.id);
+    if (!report) {
+      return res.status(404).json({ error: 'Outage report not found.' });
+    }
+
+    Object.assign(report, updateFields);
+
+    if (!writeReports(reports)) {
+      return res.status(500).json({ error: 'Failed to update report in storage.' });
+    }
+
+    return res.json({ message: 'Outage report updated successfully!', report });
+  } catch (dbErr) {
+    console.error('Error updating report:', dbErr.message);
+    return res.status(500).json({ error: 'Failed to update outage report.' });
+  }
 });
 
 /**
  * PATCH /api/reports/:id/status — Toggle status between 'Reported' and 'Resolved'
  */
-app.patch('/api/reports/:id/status', (req, res) => {
+app.patch('/api/reports/:id/status', async (req, res) => {
   const { status } = req.body;
   if (!['Reported', 'Resolved'].includes(status)) {
     return res.status(400).json({ error: 'Status must be "Reported" or "Resolved".' });
   }
 
-  const reports = readReports();
-  const report = reports.find(r => r.id === req.params.id);
+  const updatedAt = new Date().toISOString();
 
-  if (!report) {
-    return res.status(404).json({ error: 'Outage report not found.' });
+  try {
+    if (getIsConnected()) {
+      const updated = await Report.findOneAndUpdate(
+        { id: req.params.id },
+        { status: status, updatedAt: updatedAt },
+        { new: true }
+      );
+
+      if (!updated) {
+        return res.status(404).json({ error: 'Outage report not found.' });
+      }
+
+      // Sync local JSON backup
+      const diskReports = readReports();
+      const localRep = diskReports.find(r => r.id === req.params.id);
+      if (localRep) {
+        localRep.status = status;
+        localRep.updatedAt = updatedAt;
+        writeReports(diskReports);
+      }
+
+      return res.json({ message: `Report status updated to ${status}.`, report: updated });
+    }
+
+    const reports = readReports();
+    const report = reports.find(r => r.id === req.params.id);
+    if (!report) {
+      return res.status(404).json({ error: 'Outage report not found.' });
+    }
+
+    report.status = status;
+    report.updatedAt = updatedAt;
+
+    if (!writeReports(reports)) {
+      return res.status(500).json({ error: 'Failed to update report in storage.' });
+    }
+
+    return res.json({ message: `Report status updated to ${status}.`, report });
+  } catch (error) {
+    console.error('Error updating report status:', error.message);
+    return res.status(500).json({ error: 'Failed to update report status.' });
   }
-
-  report.status = status;
-  report.updatedAt = new Date().toISOString();
-
-  if (!writeReports(reports)) {
-    return res.status(500).json({ error: 'Failed to update report in storage.' });
-  }
-
-  res.json({ message: `Report status updated to ${status}.`, report });
 });
 
 /**
  * DELETE /api/reports/:id — Delete a report and remove any uploaded evidence image
  */
-app.delete('/api/reports/:id', (req, res) => {
-  const reports = readReports();
-  const index = reports.findIndex(r => r.id === req.params.id);
+app.delete('/api/reports/:id', async (req, res) => {
+  try {
+    if (getIsConnected()) {
+      const report = await Report.findOne({ id: req.params.id });
+      if (!report) {
+        return res.status(404).json({ error: 'Outage report not found.' });
+      }
 
-  if (index === -1) {
-    return res.status(404).json({ error: 'Outage report not found.' });
-  }
+      // If there was an uploaded evidence image, remove it from the uploads folder
+      if (report.evidenceFile) {
+        const filename = path.basename(report.evidenceFile);
+        const filePath = path.join(UPLOADS_DIR, filename);
+        if (fs.existsSync(filePath)) {
+          fs.unlink(filePath, () => {});
+        }
+      }
 
-  const deletedReport = reports[index];
+      await Report.deleteOne({ id: req.params.id });
 
-  // If there was an uploaded evidence image, remove it from the uploads folder
-  if (deletedReport.evidenceFile) {
-    const filename = path.basename(deletedReport.evidenceFile);
-    const filePath = path.join(UPLOADS_DIR, filename);
-    if (fs.existsSync(filePath)) {
-      fs.unlink(filePath, () => {});
+      // Sync local JSON backup
+      const diskReports = readReports();
+      const index = diskReports.findIndex(r => r.id === req.params.id);
+      if (index !== -1) {
+        diskReports.splice(index, 1);
+        writeReports(diskReports);
+      }
+
+      return res.json({ message: 'Report deleted successfully.', id: req.params.id });
     }
+
+    const reports = readReports();
+    const index = reports.findIndex(r => r.id === req.params.id);
+
+    if (index === -1) {
+      return res.status(404).json({ error: 'Outage report not found.' });
+    }
+
+    const deletedReport = reports[index];
+
+    // If there was an uploaded evidence image, remove it from the uploads folder
+    if (deletedReport.evidenceFile) {
+      const filename = path.basename(deletedReport.evidenceFile);
+      const filePath = path.join(UPLOADS_DIR, filename);
+      if (fs.existsSync(filePath)) {
+        fs.unlink(filePath, () => {});
+      }
+    }
+
+    // Remove from array and save
+    reports.splice(index, 1);
+    writeReports(reports);
+
+    return res.json({ message: 'Report deleted successfully.', id: req.params.id });
+  } catch (error) {
+    console.error('Error deleting report:', error.message);
+    return res.status(500).json({ error: 'Failed to delete report.' });
   }
-
-  // Remove from array and save
-  reports.splice(index, 1);
-  writeReports(reports);
-
-  res.json({ message: 'Report deleted successfully.', id: req.params.id });
 });
 
 // ----------------------------------------------------------------------------
-// 5. SERVER STARTUP
+// 5. SERVER STARTUP & DATABASE CONNECTION
 // ----------------------------------------------------------------------------
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`====================================================`);
   console.log(`⚡ Urja Setu Server running at http://localhost:${PORT}`);
-  console.log(`📁 Reports JSON Storage: ${REPORTS_FILE}`);
+  console.log(`📁 Local Storage Backup: ${REPORTS_FILE}`);
   console.log(`====================================================`);
 });
+
+// Connect to MongoDB Atlas (non-blocking so server is available immediately)
+connectDB().then((connected) => {
+  if (connected) {
+    console.log(`🗄️  Database Status: Connected to MongoDB Atlas`);
+  } else {
+    console.log(`🗄️  Database Status: Running in Local Storage Fallback Mode`);
+  }
+});
+
+module.exports = { app, server };

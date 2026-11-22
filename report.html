@@ -4,20 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Report Power Outage - Urja Setu</title>
+  <meta name="description" content="Submit a rural electricity outage report to track duration, frequency, and community impact.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  
 
   <!-- Navigation -->
   <header>
     <div class="nav-wrap">
       <a href="index.html" class="logo">
-        
+        <span class="logo-icon">⚡</span>
         <span>Urja Setu</span>
       </a>
-      <nav>
+      <nav aria-label="Primary Navigation">
         <a href="index.html">Home</a>
+        <a href="about.html">About</a>
         <a href="objectives.html">Objectives</a>
         <a href="report.html" class="active">Report Outage</a>
         <a href="dashboard.html">Dashboard</a>
@@ -33,91 +34,123 @@
     
     <!-- Breadcrumb Navigation -->
     <nav aria-label="breadcrumb" style="margin-bottom: 20px; font-size: 14px; color: #666;">
-      <a href="index.html" style="color: #2e7d52; text-decoration: none;">Home</a> 
-      <span style="margin: 0 5px;">/</span> 
-      <span style="color: #333;">Report Outage</span>
+      <a href="index.html" style="color: #2e7d52; text-decoration: none; font-weight: 500;">Home</a> 
+      <span style="margin: 0 6px;">/</span> 
+      <span style="color: #333; font-weight: 600;">Report Outage</span>
     </nav>
     
     <div class="text-center">
       <div class="icon-badge">⚡</div>
       <h1 class="page-title">Report Power Outage</h1>
-      <p class="page-sub">Help us track electricity issues in your village</p>
+      <p class="page-sub">Help us document and track electricity supply issues in your village community.</p>
     </div>
 
     <!-- Help / Safety Banner -->
-    <div style="background: #e8f5e9; border-left: 4px solid #2e7d52; padding: 12px 16px; margin-bottom: 25px; border-radius: 4px; font-size: 14px; color: #1b5e20;">
-      <strong>💡 Quick Tip:</strong> For immediate electrical hazards or down power lines, please call your local emergency helpline before submitting an online report.
+    <div style="background: #e8f5e9; border-left: 4px solid #2e7d52; padding: 14px 18px; margin-bottom: 25px; border-radius: 6px; font-size: 14px; color: #1b5e20;">
+      <strong>💡 Safety Advisory:</strong> For downed electrical wires, sparking transformers, or immediate hazards, please call your regional emergency helpline immediately before recording a community report.
     </div>
 
+    <!-- Alert Message Container (For Dynamic Success / Error Messages) -->
+    <div id="alertContainer" role="status" aria-live="polite"></div>
     
+    <!-- Reporting Form Box -->
     <div class="form-box">
-      <form action="#" method="post" onsubmit="event.preventDefault(); alert('Report submitted successfully!');">
+      <form id="outageForm" novalidate enctype="multipart/form-data">
+        
+        <!-- Village Name -->
         <div class="form-group">
-          <label>Village Name *</label>
-          <input type="text" placeholder="Enter your village name" required>
+          <label for="villageName">Village Name <span class="required-star">*</span></label>
+          <input type="text" id="villageName" name="villageName" placeholder="Enter your village or taluka name" required maxlength="100">
+          <div class="field-error-msg" id="villageNameError">Please enter a valid village name.</div>
         </div>
 
+        <!-- Contact Number (Optional) -->
         <div class="form-group">
-          <label>Contact Number (Optional)</label>
-          <input type="tel" placeholder="Enter your 10-digit mobile number" pattern="[0-9]{10}">
+          <label for="contactNumber">Contact Number (Optional)</label>
+          <input type="tel" id="contactNumber" name="contactNumber" placeholder="Enter 10-digit mobile number" maxlength="10">
+          <div class="field-hint">If provided, must be a 10-digit mobile number.</div>
+          <div class="field-error-msg" id="contactNumberError">Contact number must be exactly 10 digits.</div>
         </div>
 
+        <!-- Outage Date -->
         <div class="form-group">
-          <label>Date *</label>
-          <input type="date" required>
+          <label for="outageDate">Date of Outage <span class="required-star">*</span></label>
+          <input type="date" id="outageDate" name="outageDate" required>
+          <div class="field-error-msg" id="outageDateError">Please select a valid date (cannot be in the future).</div>
         </div>
 
+        <!-- Start Time & End Time -->
         <div class="form-group form-row">
           <div>
-            <label>Start Time *</label>
-            <input type="time" required>
+            <label for="startTime">Start Time <span class="required-star">*</span></label>
+            <input type="time" id="startTime" name="startTime" required>
+            <div class="field-error-msg" id="startTimeError">Start time is required.</div>
           </div>
           <div>
-            <label>End Time *</label>
-            <input type="time" required>
+            <label for="endTime">End Time <span class="required-star">*</span></label>
+            <input type="time" id="endTime" name="endTime" required>
+            <div class="field-error-msg" id="endTimeError">End time is required.</div>
           </div>
         </div>
 
+        <!-- Calculated Duration Live Display -->
+        <div id="durationPreview" style="display: none; background: #f0fdf4; border: 1px dashed #86efac; padding: 10px 14px; border-radius: 6px; font-size: 13.5px; color: #166534; margin-bottom: 18px;">
+          ⏱️ <strong>Calculated Duration:</strong> <span id="durationText">--</span>
+        </div>
+
+        <!-- Impact Category -->
         <div class="form-group">
-          <label>Type of Impact *</label>
-          <select required>
-            <option value="" disabled selected>Select impact type</option>
-            <option value="farming">Farming & irrigation</option>
+          <label for="impactType">Type of Impact <span class="required-star">*</span></label>
+          <select id="impactType" name="impactType" required>
+            <option value="" disabled selected>Select primary impact category</option>
+            <option value="farming">Farming & Irrigation</option>
             <option value="education">Education & Schooling</option>
             <option value="healthcare">Healthcare & Clinics</option>
             <option value="household">Household & Daily Life</option>
-            <option value="business">Small Business</option>
+            <option value="business">Small Business & Trade</option>
           </select>
+          <div class="field-error-msg" id="impactTypeError">Please select an impact category.</div>
         </div>
 
-        <!-- Outage Priority / Severity Selector -->
+        <!-- Outage Priority / Severity -->
         <div class="form-group">
-          <label>Outage Priority / Severity *</label>
-          <div style="display: flex; gap: 15px; margin-top: 5px;">
-            <label style="font-weight: normal; cursor: pointer;">
-              <input type="radio" name="priority" value="low" required> Low
+          <label>Outage Priority / Severity <span class="required-star">*</span></label>
+          <div class="radio-group" role="radiogroup" aria-label="Outage Priority">
+            <label class="radio-label">
+              <input type="radio" name="priority" value="low">
+              <span>Low</span>
             </label>
-            <label style="font-weight: normal; cursor: pointer;">
-              <input type="radio" name="priority" value="medium" checked> Medium
+            <label class="radio-label">
+              <input type="radio" name="priority" value="medium" checked>
+              <span>Medium</span>
             </label>
-            <label style="font-weight: normal; cursor: pointer;">
-              <input type="radio" name="priority" value="high"> High / Emergency
+            <label class="radio-label">
+              <input type="radio" name="priority" value="high">
+              <span style="color: #b91c1c; font-weight: 600;">High / Emergency</span>
             </label>
           </div>
+          <div class="field-error-msg" id="priorityError">Please select a priority level.</div>
         </div>
 
+        <!-- Description -->
         <div class="form-group">
-          <label>Description (Optional)</label>
-          <textarea placeholder="Describe how the outage affected your village..."></textarea>
+          <label for="description">Description (Optional)</label>
+          <textarea id="description" name="description" placeholder="Describe how the power cut affected water pumps, studies, clinics, or equipment..." maxlength="1000"></textarea>
+          <div class="field-hint">Maximum 1000 characters.</div>
         </div>
 
-        <!-- Photo / Evidence File Upload -->
+        <!-- Evidence File Upload -->
         <div class="form-group">
-          <label>Attach Photo / Proof (Optional)</label>
-          <input type="file" accept="image/*" style="padding: 8px; border: 1px dashed #ccc; width: 100%; border-radius: 4px;">
+          <label for="evidence">Attach Photo / Evidence (Optional)</label>
+          <input type="file" id="evidence" name="evidence" accept="image/*" style="padding: 8px; border: 1.5px dashed #ccc; width: 100%; border-radius: 6px; background: #faf8f5;">
+          <div class="field-hint">Supports JPEG, PNG, WEBP, or GIF up to 5MB. Stored locally in uploads folder.</div>
+          <div class="field-error-msg" id="evidenceError">Please select a valid image under 5MB.</div>
         </div>
 
-        <button type="submit" class="btn-green" style="width: 100%;">Submit Outage Report</button>
+        <!-- Submit Button -->
+        <button type="submit" id="submitBtn" class="btn-green" style="width: 100%; font-size: 16px; padding: 13px;">
+          Submit Outage Report
+        </button>
       </form>
     </div>
   </main>
@@ -125,7 +158,19 @@
   <!-- Footer -->
   <footer>
     <p>&copy; 2026 Urja Setu. Bridging Power, Empowering Villages.</p>
+    <div class="footer-links">
+      <a href="index.html">Home</a> |
+      <a href="about.html">About</a> |
+      <a href="objectives.html">Objectives</a> |
+      <a href="report.html">Report Outage</a> |
+      <a href="dashboard.html">Dashboard</a> |
+      <a href="reports.html">Reports</a> |
+      <a href="team.html">Our Team</a> |
+      <a href="references.html">References</a>
+    </div>
   </footer>
 
+  <!-- Frontend Logic for Outage Reporting -->
+  <script src="js/report.js"></script>
 </body>
 </html>
